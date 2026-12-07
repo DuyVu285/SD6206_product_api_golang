@@ -1,0 +1,31 @@
+{
+  "info": {
+    "name": "Assignment 2 - Product API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [{"key": "baseUrl", "value": "http://localhost:8080"}],
+  "item": [
+    {
+      "name": "Create product",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"name\": \"Mechanical keyboard\",\n  \"description\": \"Hot-swappable keyboard\",\n  \"price\": 89.90,\n  \"quantity\": 10\n}"},
+        "url": "{{baseUrl}}/products"
+      }
+    },
+    {"name": "List products", "request": {"method": "GET", "url": "{{baseUrl}}/products"}},
+    {"name": "Search products", "request": {"method": "GET", "url": "{{baseUrl}}/products?keyword=keyboard"}},
+    {"name": "Get product", "request": {"method": "GET", "url": "{{baseUrl}}/products/1"}},
+    {
+      "name": "Update product",
+      "request": {
+        "method": "PUT",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"name\": \"Mechanical keyboard\",\n  \"description\": \"Updated description\",\n  \"price\": 79.90,\n  \"quantity\": 7\n}"},
+        "url": "{{baseUrl}}/products/1"
+      }
+    },
+    {"name": "Delete product", "request": {"method": "DELETE", "url": "{{baseUrl}}/products/1"}}
+  ]
+}
