@@ -10,11 +10,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/example/product-api/internal/config"
-	"github.com/example/product-api/internal/handlers"
-	"github.com/example/product-api/internal/repositories"
-	"github.com/example/product-api/internal/routes"
-	"github.com/example/product-api/internal/services"
+	"github.com/DuyVu285/SD6206_product_api_golang/internal/config"
+	"github.com/DuyVu285/SD6206_product_api_golang/internal/handlers"
+	"github.com/DuyVu285/SD6206_product_api_golang/internal/repositories"
+	"github.com/DuyVu285/SD6206_product_api_golang/internal/routes"
+	"github.com/DuyVu285/SD6206_product_api_golang/internal/services"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

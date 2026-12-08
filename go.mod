@@ -1,4 +1,4 @@
-module github.com/example/product-api
+module github.com/DuyVu285/SD6206_product_api_golang
 
 go 1.24.0
 

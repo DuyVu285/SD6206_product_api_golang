@@ -3,7 +3,7 @@ package routes
 import (
 	"net/http"
 
-	"github.com/example/product-api/internal/handlers"
+	"github.com/DuyVu285/SD6206_product_api_golang/internal/handlers"
 	"github.com/gin-gonic/gin"
 )
 

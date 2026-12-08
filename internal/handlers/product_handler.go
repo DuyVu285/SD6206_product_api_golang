@@ -4,13 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
 
-	"github.com/example/product-api/internal/models"
-	"github.com/example/product-api/internal/repositories"
-	"github.com/example/product-api/internal/services"
+	"github.com/DuyVu285/SD6206_product_api_golang/internal/models"
+	"github.com/DuyVu285/SD6206_product_api_golang/internal/repositories"
+	"github.com/DuyVu285/SD6206_product_api_golang/internal/services"
 	"github.com/gin-gonic/gin"
 )
 
@@ -49,15 +50,15 @@ func decodeInput(c *gin.Context) (models.ProductInput, error) {
 }
 
 func writeServiceError(c *gin.Context, err error) {
-	if errors.Is(err, repositories.ErrProductNotFound) {
-		message(c, http.StatusNotFound, err.Error())
-		return
+	switch {
+	case errors.Is(err, services.ErrValidation):
+		message(c, http.StatusBadRequest, strings.TrimPrefix(err.Error(), services.ErrValidation.Error()+": "))
+	case errors.Is(err, repositories.ErrProductNotFound):
+		message(c, http.StatusNotFound, repositories.ErrProductNotFound.Error())
+	default:
+		slog.ErrorContext(c.Request.Context(), "product request failed", "method", c.Request.Method, "route", c.FullPath(), "error", err)
+		message(c, http.StatusInternalServerError, "internal server error")
 	}
-	message(c, http.StatusInternalServerError, "internal server error")
-}
-
-func validationMessage(err error) string {
-	return strings.TrimPrefix(err.Error(), services.ErrValidation.Error()+": ")
 }
 
 func (h *ProductHandler) Create(c *gin.Context) {
@@ -68,10 +69,6 @@ func (h *ProductHandler) Create(c *gin.Context) {
 	}
 	product, err := h.service.Create(c.Request.Context(), input)
 	if err != nil {
-		if errors.Is(err, services.ErrValidation) {
-			message(c, http.StatusBadRequest, validationMessage(err))
-			return
-		}
 		writeServiceError(c, err)
 		return
 	}
@@ -112,14 +109,6 @@ func (h *ProductHandler) Update(c *gin.Context) {
 	}
 	product, err := h.service.Update(c.Request.Context(), id, input)
 	if err != nil {
-		if errors.Is(err, repositories.ErrProductNotFound) {
-			writeServiceError(c, err)
-			return
-		}
-		if errors.Is(err, services.ErrValidation) {
-			message(c, http.StatusBadRequest, validationMessage(err))
-			return
-		}
 		writeServiceError(c, err)
 		return
 	}

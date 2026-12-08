@@ -9,7 +9,7 @@ Requirements: Docker with the Compose plugin.
 ```bash
 docker compose up --build -d
 docker compose ps
-curl http://localhost:8080/healthz
+curl -f http://localhost:8080/healthz
 ```
 
 The first PostgreSQL startup runs [`migrations/001_create_products_table.sql`](migrations/001_create_products_table.sql). If the named volume already exists and the migration changed, recreate the development database with `docker compose down -v` and start it again. That command deletes local database data.
@@ -25,7 +25,7 @@ The first PostgreSQL startup runs [`migrations/001_create_products_table.sql`](m
 | `PUT` | `/products/:id` | `200` and the updated product |
 | `DELETE` | `/products/:id` | `200` with the assignment success message |
 
-Names are trimmed and need at least three characters. Price must be positive. Quantity is required and may be zero, but not negative. Description is optional. Unknown JSON fields are rejected.
+Names are trimmed and must contain 3–255 characters. Price must be a JSON number between `0.01` and `9999999999.99` in whole cents. Quantity is required and must be a whole number between `0` and `2147483647`. Description is optional. Invalid input and unknown JSON fields return `400`.
 
 ### CRUD walkthrough
 
@@ -33,27 +33,46 @@ Names are trimmed and need at least three characters. Price must be positive. Qu
 curl -i -X POST http://localhost:8080/products \
   -H 'Content-Type: application/json' \
   -d '{"name":"Mechanical keyboard","description":"Hot-swappable keyboard","price":89.90,"quantity":10}'
-
-curl -i http://localhost:8080/products
-curl -i 'http://localhost:8080/products?keyword=keyboard'
-curl -i http://localhost:8080/products/1
-
-curl -i -X PUT http://localhost:8080/products/1 \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"Mechanical keyboard","description":"Updated description","price":79.90,"quantity":0}'
-
-curl -i -X DELETE http://localhost:8080/products/1
-curl -i http://localhost:8080/products/1
 ```
 
-The same requests are available in [`postman/Product-API.postman_collection.json`](postman/Product-API.postman_collection.json).
+Set `PRODUCT_ID` to the `id` returned by the create request.
 
-Inspect timestamp behavior directly:
+```bash
+PRODUCT_ID=1
+curl -i http://localhost:8080/products
+curl -i 'http://localhost:8080/products?keyword=keyboard'
+curl -i "http://localhost:8080/products/$PRODUCT_ID"
+
+curl -i -X PUT "http://localhost:8080/products/$PRODUCT_ID" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Mechanical keyboard","description":"Updated description","price":79.90,"quantity":0}'
+```
+
+To inspect the row and timestamps, run this query after the update and before deleting the product.
 
 ```bash
 docker compose exec postgres psql -U product_user -d products \
   -c 'SELECT id, name, price, quantity, created_at, updated_at FROM products ORDER BY id;'
 ```
+
+Delete the product and confirm the follow-up request returns `404`.
+
+```bash
+curl -i -X DELETE "http://localhost:8080/products/$PRODUCT_ID"
+curl -i "http://localhost:8080/products/$PRODUCT_ID"
+```
+
+The same requests are available in the [Postman collection](postman/Product-API.postman_collection.json). The collection variable `baseUrl` defaults to `http://localhost:8080`. Replace the sample ID with the one returned by create.
+
+Stop the stack with `docker compose down`. The database volume is retained.
+
+## Results
+
+The live Docker Compose run verified these outcomes:
+
+- Creating a product with `quantity: 0` returned `201 Created`. Searching for `SWITCHES` found the product by its description.
+- Updating the price to `79.90` returned `200 OK`. The PostgreSQL row showed the new price and a later `updated_at`, with the original `created_at` preserved.
+- Creating a product with `price: 0.001` returned `400 Bad Request`. Fetching the original product after deletion returned `404 Not Found`.
 
 ## Tests
 
@@ -63,7 +82,18 @@ The host does not need Go installed:
 make test
 ```
 
-For a host Go installation, run `go test ./...`. Unit tests cover validation, normalization, zero quantity, strict JSON, status codes, not-found behavior, and unexpected server errors. The Compose walkthrough is the integration test against PostgreSQL.
+For a host Go installation, run `go test ./...`. Unit tests cover validation, schema limits, normalization, strict JSON, status codes, and error responses.
+
+With the default `product-api` Compose stack running, run the PostgreSQL integration test using the development database:
+
+```bash
+docker run --rm --network product-api_default \
+  -e 'PRODUCT_API_TEST_DATABASE_URL=postgres://product_user:product_password@postgres:5432/products?sslmode=disable' \
+  -v "$PWD:/src:ro" -w /src golang:1.24-alpine \
+  go test ./internal/handlers -run '^TestPostgresCRUD$' -count=1 -v
+```
+
+The test creates and deletes its own product and checks exact prices, keyword search, timestamps, and the post-delete `404`.
 
 ## Configuration
 

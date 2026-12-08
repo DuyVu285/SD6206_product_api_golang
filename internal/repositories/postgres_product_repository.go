@@ -2,10 +2,13 @@ package repositories
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"math/big"
 
-	"github.com/example/product-api/internal/models"
+	"github.com/DuyVu285/SD6206_product_api_golang/internal/models"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -17,15 +20,16 @@ func NewPostgresProductRepository(pool *pgxpool.Pool) *PostgresProductRepository
 	return &PostgresProductRepository{pool: pool}
 }
 
-const productColumns = `id, name, description, price, quantity, created_at, updated_at`
+const productColumns = `id, name, description, price::text, quantity, created_at, updated_at`
 
 func scanProduct(row pgx.Row) (models.Product, error) {
 	var product models.Product
+	var price string
 	err := row.Scan(
 		&product.ID,
 		&product.Name,
 		&product.Description,
-		&product.Price,
+		&price,
 		&product.Quantity,
 		&product.CreatedAt,
 		&product.UpdatedAt,
@@ -33,14 +37,16 @@ func scanProduct(row pgx.Row) (models.Product, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.Product{}, ErrProductNotFound
 	}
+	product.Price = json.Number(price)
 	return product, err
 }
 
-func (r *PostgresProductRepository) Create(ctx context.Context, input models.ProductInput) (models.Product, error) {
+func (r *PostgresProductRepository) Create(ctx context.Context, input models.ProductValues) (models.Product, error) {
 	query := `INSERT INTO products (name, description, price, quantity)
 		VALUES ($1, $2, $3, $4)
 		RETURNING ` + productColumns
-	return scanProduct(r.pool.QueryRow(ctx, query, input.Name, *input.Description, input.Price, *input.Quantity))
+	price := pgtype.Numeric{Int: big.NewInt(input.PriceCents), Exp: -2, Valid: true}
+	return scanProduct(r.pool.QueryRow(ctx, query, input.Name, input.Description, price, input.Quantity))
 }
 
 func (r *PostgresProductRepository) List(ctx context.Context, keyword string) ([]models.Product, error) {
@@ -55,16 +61,8 @@ func (r *PostgresProductRepository) List(ctx context.Context, keyword string) ([
 
 	products := make([]models.Product, 0)
 	for rows.Next() {
-		var product models.Product
-		if err := rows.Scan(
-			&product.ID,
-			&product.Name,
-			&product.Description,
-			&product.Price,
-			&product.Quantity,
-			&product.CreatedAt,
-			&product.UpdatedAt,
-		); err != nil {
+		product, err := scanProduct(rows)
+		if err != nil {
 			return nil, err
 		}
 		products = append(products, product)
@@ -77,12 +75,13 @@ func (r *PostgresProductRepository) GetByID(ctx context.Context, id int64) (mode
 	return scanProduct(r.pool.QueryRow(ctx, query, id))
 }
 
-func (r *PostgresProductRepository) Update(ctx context.Context, id int64, input models.ProductInput) (models.Product, error) {
+func (r *PostgresProductRepository) Update(ctx context.Context, id int64, input models.ProductValues) (models.Product, error) {
 	query := `UPDATE products
 		SET name = $2, description = $3, price = $4, quantity = $5, updated_at = NOW()
 		WHERE id = $1
 		RETURNING ` + productColumns
-	return scanProduct(r.pool.QueryRow(ctx, query, id, input.Name, *input.Description, input.Price, *input.Quantity))
+	price := pgtype.Numeric{Int: big.NewInt(input.PriceCents), Exp: -2, Valid: true}
+	return scanProduct(r.pool.QueryRow(ctx, query, id, input.Name, input.Description, price, input.Quantity))
 }
 
 func (r *PostgresProductRepository) Delete(ctx context.Context, id int64) error {
