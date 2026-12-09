@@ -82,6 +82,44 @@ The screenshot below records one complete Docker Compose walkthrough and provide
 
 ![Product API CRUD evidence: Docker services, create, list, detail, update, database row, validation, delete, and post-delete 404 responses](outputs/product-api-demo.png)
 
+Individual screenshots:
+
+1. Health check
+
+   ![Product API health check](outputs/health_check.png)
+
+2. Create product
+
+   ![Create a product](outputs/create_product.png)
+
+3. List products
+
+   ![List products](outputs/list_product.png)
+
+4. Search products
+
+   ![Search products](outputs/search_product.png)
+
+5. Get product
+
+   ![Get a product by ID](outputs/get_product.png)
+
+6. Update product
+
+   ![Update a product](outputs/update_product.png)
+
+7. Reject an invalid price
+
+   ![Invalid product price validation](outputs/invalid_price.png)
+
+8. Delete product
+
+   ![Delete a product](outputs/delete_product.png)
+
+9. Verify product was deleted
+
+   ![Verify the deleted product returns 404 Not Found](outputs/verify_product.png)
+
 | Requirement | Evidence in the screenshot |
 | --- | --- |
 | Application and database running | Docker Compose services and `GET /healthz` |
