@@ -62,7 +62,9 @@ curl -i -X DELETE "http://localhost:8080/products/$PRODUCT_ID"
 curl -i "http://localhost:8080/products/$PRODUCT_ID"
 ```
 
-The same requests are available in the [Postman collection](postman/Product-API.postman_collection.json). The collection variable `baseUrl` defaults to `http://localhost:8080`. Replace the sample ID with the one returned by create.
+### Run in Postman
+
+Import the [Postman collection](postman/Product-API.postman_collection.json) and run it in order against the local API. The collection variable `baseUrl` defaults to `http://localhost:8080`. Create saves the returned ID as `productId`, which the detail, update, delete, and post-delete requests reuse. The collection checks the response status and body for each step, including a `400` for an invalid price and a `404` after deleting the demo product.
 
 Stop the stack with `docker compose down`. The database volume is retained.
 
@@ -73,6 +75,23 @@ The live Docker Compose run verified these outcomes:
 - Creating a product with `quantity: 0` returned `201 Created`. Searching for `SWITCHES` found the product by its description.
 - Updating the price to `79.90` returned `200 OK`. The PostgreSQL row showed the new price and a later `updated_at`, with the original `created_at` preserved.
 - Creating a product with `price: 0.001` returned `400 Bad Request`. Fetching the original product after deletion returned `404 Not Found`.
+
+## CRUD evidence
+
+The screenshot below records one complete Docker Compose walkthrough and provides the visual evidence requested by the assignment.
+
+![Product API CRUD evidence: Docker services, create, list, detail, update, database row, validation, delete, and post-delete 404 responses](outputs/product-api-demo.png)
+
+| Requirement | Evidence in the screenshot |
+| --- | --- |
+| Application and database running | Docker Compose services and `GET /healthz` |
+| Create | `POST /products` returns `201 Created` |
+| Read | Product list/search and `GET /products/1` return `200 OK` |
+| Update | `PUT /products/1` returns the updated product; the PostgreSQL row confirms the stored values and timestamps |
+| Delete | `DELETE /products/1` returns the success message; the next `GET` returns `404 Not Found` |
+| Validation | An invalid price returns `400 Bad Request` |
+
+To replace the evidence later in the GitHub web interface, upload a new image to `outputs/product-api-demo.png` with the same filename. To keep multiple screenshots instead, add them under `outputs/` and copy this Markdown line for each image, changing its path and description.
 
 ## Tests
 

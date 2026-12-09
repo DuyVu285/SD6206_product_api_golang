@@ -1,31 +1,160 @@
 {
   "info": {
     "name": "Assignment 2 - Product API",
+    "description": "Run the collection in order against the local API. Create saves the returned ID for the later requests. Delete removes the demo product, and the final request checks that it returns 404.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [{"key": "baseUrl", "value": "http://localhost:8080"}],
+  "variable": [
+    {"key": "baseUrl", "value": "http://localhost:8080"},
+    {"key": "productId", "value": ""}
+  ],
   "item": [
+    {
+      "name": "Health check",
+      "request": {"method": "GET", "url": "{{baseUrl}}/healthz"},
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": [
+          "pm.test('API is healthy', function () {",
+          "  pm.response.to.have.status(200);",
+          "  pm.expect(pm.response.json().status).to.eql('ok');",
+          "});"
+        ]}
+      }]
+    },
     {
       "name": "Create product",
       "request": {
         "method": "POST",
         "header": [{"key": "Content-Type", "value": "application/json"}],
-        "body": {"mode": "raw", "raw": "{\n  \"name\": \"Mechanical keyboard\",\n  \"description\": \"Hot-swappable keyboard\",\n  \"price\": 89.90,\n  \"quantity\": 10\n}"},
+        "body": {"mode": "raw", "raw": "{\n  \"name\": \"Mechanical keyboard\",\n  \"description\": \"Hot-swappable switches\",\n  \"price\": 89.90,\n  \"quantity\": 0\n}"},
         "url": "{{baseUrl}}/products"
-      }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {"type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('productId', '');"
+          ]}
+        },
+        {
+          "listen": "test",
+          "script": {"type": "text/javascript", "exec": [
+            "pm.test('201 Created with a product ID', function () {",
+            "  pm.response.to.have.status(201);",
+            "  const product = pm.response.json();",
+            "  pm.expect(Number.isInteger(product.id) && product.id > 0).to.eql(true);",
+            "  pm.collectionVariables.set('productId', String(product.id));",
+            "  pm.expect(product.quantity).to.eql(0);",
+            "});"
+          ]}
+        }
+      ]
     },
-    {"name": "List products", "request": {"method": "GET", "url": "{{baseUrl}}/products"}},
-    {"name": "Search products", "request": {"method": "GET", "url": "{{baseUrl}}/products?keyword=keyboard"}},
-    {"name": "Get product", "request": {"method": "GET", "url": "{{baseUrl}}/products/1"}},
+    {
+      "name": "List products",
+      "request": {"method": "GET", "url": "{{baseUrl}}/products"},
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": [
+          "pm.test('200 OK and the list includes the demo product', function () {",
+          "  pm.response.to.have.status(200);",
+          "  const productId = pm.collectionVariables.get('productId');",
+          "  pm.expect(pm.response.json().some(product => String(product.id) === productId)).to.eql(true);",
+          "});"
+        ]}
+      }]
+    },
+    {
+      "name": "Search products",
+      "request": {"method": "GET", "url": "{{baseUrl}}/products?keyword=SWITCHES"},
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": [
+          "pm.test('200 OK and keyword search finds the demo product', function () {",
+          "  pm.response.to.have.status(200);",
+          "  const productId = pm.collectionVariables.get('productId');",
+          "  pm.expect(pm.response.json().some(product => String(product.id) === productId)).to.eql(true);",
+          "});"
+        ]}
+      }]
+    },
+    {
+      "name": "Get product",
+      "request": {"method": "GET", "url": "{{baseUrl}}/products/{{productId}}"},
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": [
+          "pm.test('200 OK and the ID matches the created product', function () {",
+          "  pm.response.to.have.status(200);",
+          "  pm.expect(String(pm.response.json().id)).to.eql(pm.collectionVariables.get('productId'));",
+          "});"
+        ]}
+      }]
+    },
     {
       "name": "Update product",
       "request": {
         "method": "PUT",
         "header": [{"key": "Content-Type", "value": "application/json"}],
         "body": {"mode": "raw", "raw": "{\n  \"name\": \"Mechanical keyboard\",\n  \"description\": \"Updated description\",\n  \"price\": 79.90,\n  \"quantity\": 7\n}"},
-        "url": "{{baseUrl}}/products/1"
-      }
+        "url": "{{baseUrl}}/products/{{productId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": [
+          "pm.test('200 OK and the response contains the updated values', function () {",
+          "  pm.response.to.have.status(200);",
+          "  const product = pm.response.json();",
+          "  pm.expect(String(product.id)).to.eql(pm.collectionVariables.get('productId'));",
+          "  pm.expect(product).to.include({ description: 'Updated description', price: 79.90, quantity: 7 });",
+          "});"
+        ]}
+      }]
     },
-    {"name": "Delete product", "request": {"method": "DELETE", "url": "{{baseUrl}}/products/1"}}
+    {
+      "name": "Reject invalid price",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"name\": \"Mechanical keyboard\",\n  \"price\": 0.001,\n  \"quantity\": 10\n}"},
+        "url": "{{baseUrl}}/products"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": [
+          "pm.test('400 Bad Request with a price validation message', function () {",
+          "  pm.response.to.have.status(400);",
+          "  pm.expect(pm.response.json().message).to.include('price');",
+          "});"
+        ]}
+      }]
+    },
+    {
+      "name": "Delete product",
+      "request": {"method": "DELETE", "url": "{{baseUrl}}/products/{{productId}}"},
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": [
+          "pm.test('200 OK with the delete confirmation', function () {",
+          "  pm.response.to.have.status(200);",
+          "  pm.expect(pm.response.json().message).to.eql('product deleted successfully');",
+          "});"
+        ]}
+      }]
+    },
+    {
+      "name": "Verify product was deleted",
+      "request": {"method": "GET", "url": "{{baseUrl}}/products/{{productId}}"},
+      "event": [{
+        "listen": "test",
+        "script": {"type": "text/javascript", "exec": [
+          "pm.test('404 Not Found for the deleted product', function () {",
+          "  pm.response.to.have.status(404);",
+          "  pm.expect(pm.response.json().message).to.eql('product not found');",
+          "});"
+        ]}
+      }]
+    }
   ]
 }
